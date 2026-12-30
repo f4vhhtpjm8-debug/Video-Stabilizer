@@ -109,7 +109,6 @@ processBtn.addEventListener('click', async () => {
   processBtn.disabled = true;
   $('resultPanel').classList.add('hidden');
   const originalTime = video.currentTime;
-  let mats = [];
   let recorder;
   try {
     setProgress(2, 'Завантаження рушія аналізу…', 'OpenCV.js потрібен лише для аналізу руху.');
@@ -163,7 +162,6 @@ processBtn.addEventListener('click', async () => {
       if(previous) previous.delete();
       previous = gray;
       current.delete();
-      mats.push(gray);
       setProgress(5 + (i/count)*45, 'Аналіз руху…', 'Кадр ' + (i+1) + ' із ' + count);
       await new Promise(r => setTimeout(r,0));
     }
@@ -177,7 +175,7 @@ processBtn.addEventListener('click', async () => {
     const mime=supportedMime();
     if(!mime) throw new Error('Браузер не має підтримуваного формату запису MP4/WebM.');
     const chunks=[];
-    recorder=new MediaRecorder(outCanvas.captureStream(24),{mimeType:mime,videoBitsPerSecond:Math.min(16000000,Math.max(4000000,width*height*3))});
+    recorder=new MediaRecorder(outCanvas.captureStream(fps),{mimeType:mime,videoBitsPerSecond:Math.min(16000000,Math.max(4000000,width*height*3))});
     recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
     const stopped=new Promise((resolve,reject)=>{recorder.onstop=resolve;recorder.onerror=()=>reject(new Error('Помилка запису відео.'));});
     recorder.start(500);
@@ -210,7 +208,7 @@ processBtn.addEventListener('click', async () => {
     $('statusText').textContent='Не вдалося завершити';
     $('statusHint').textContent=err?.message || 'Невідома помилка.';
   } finally {
-    mats.forEach(m=>{try{m.delete();}catch{}});
+    if (previous) { try { previous.delete(); } catch {} }
     try{await seekTo(originalTime);}catch{}
     processBtn.disabled=false;
   }
