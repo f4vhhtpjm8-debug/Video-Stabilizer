@@ -8,6 +8,7 @@ const strength = $('strength');
 let sourceUrl = null;
 let outputUrl = null;
 let cvReady = null;
+let previous = null;
 
 function setProgress(percent, title, hint) {
   $('progressPanel').classList.remove('hidden');
@@ -116,6 +117,13 @@ input.addEventListener('change', () => {
 });
 strength.addEventListener('input', () => $('strengthValue').textContent = strength.value + '%');
 
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL })
+      .catch(() => { $('engineNotice').textContent = 'Можна відкрити інтерфейс офлайн після першого завантаження. Для першого запуску рушія OpenCV потрібен інтернет.'; });
+  });
+}
+
 const dropzone = $('dropzone');
 dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag'); });
 dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
@@ -151,7 +159,7 @@ processBtn.addEventListener('click', async () => {
     const w = prevCanvas.width, h = prevCanvas.height;
     const pctx = prevCanvas.getContext('2d', {willReadFrequently:true});
     const cctx = currCanvas.getContext('2d', {willReadFrequently:true});
-    let previous = null;
+    previous = null;
     const pathX = [0], pathY = [0];
     setProgress(5, 'Аналіз руху…', 'Визначаємо зміщення між кадрами.');
     for (let i=0;i<count;i++) {
