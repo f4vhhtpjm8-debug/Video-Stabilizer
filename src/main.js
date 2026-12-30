@@ -39,7 +39,7 @@ function loadOpenCV() {
     };
     const timeout = setTimeout(() => {
       finish(new Error('Локальний рушій OpenCV не запустився за 2 хвилини. Перезавантаж сторінку й спробуй ще раз.'));
-    }, 120000);
+    }, 180000);
     const check = () => {
       if (settled) return;
       const candidate = window.cv;
@@ -58,8 +58,8 @@ function loadOpenCV() {
     const script = document.createElement('script');
     script.src = `${import.meta.env.BASE_URL}vendor/opencv.js`;
     script.async = true;
-    script.onload = check;
-    script.onerror = () => finish(new Error('Не вдалося завантажити локальний рушій OpenCV. Відкрий сайт онлайн, щоб завершити його кешування.'));
+    script.onload = () => { setProgress(3, 'Файл рушія завантажено…', 'Запускаємо WebAssembly. Це окремий етап після завантаження файлу.'); check(); };
+    script.onerror = () => finish(new Error('Не вдалося завантажити локальний OpenCV. Перевір інтернет і відкрий сайт ще раз.'));
     document.head.appendChild(script);
     check();
   }).catch(error => {
@@ -156,7 +156,7 @@ processBtn.addEventListener('click', async () => {
   try {
     if (video.readyState < 1) await waitEvent(video, 'loadedmetadata');
     if (!Number.isFinite(video.duration) || video.duration <= 0) throw new Error('Не вдалося визначити тривалість відео.');
-    setProgress(2, 'Завантаження рушія аналізу…', 'Перший запуск може тривати до 2 хвилин. Не закривай сторінку.');
+    setProgress(2, 'Завантаження рушія аналізу…', 'Завантажуємо локальний OpenCV. На першому запуску це може зайняти час; не перемикай вкладку.');
     const cv = await loadOpenCV();
     if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
       throw new Error('Цей браузер не підтримує запис обробленого відео. Спробуй останню версію Safari.');
