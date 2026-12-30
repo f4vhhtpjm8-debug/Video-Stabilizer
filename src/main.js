@@ -73,10 +73,24 @@ function seekTo(time) {
   return new Promise((resolve, reject) => {
     const onSeek = () => { cleanup(); resolve(); };
     const onError = () => { cleanup(); reject(new Error('Помилка декодування кадру.')); };
-    const cleanup = () => { video.removeEventListener('seeked', onSeek); video.removeEventListener('error', onError); };
+    const timeout = setTimeout(() => {
+      cleanup();
+      reject(new Error('Відео не встигло перейти до наступного кадру. Спробуй коротший файл або інший формат.'));
+    }, 10000);
+    const cleanup = () => {
+      clearTimeout(timeout);
+      video.removeEventListener('seeked', onSeek);
+      video.removeEventListener('error', onError);
+    };
     video.addEventListener('seeked', onSeek, { once: true });
     video.addEventListener('error', onError, { once: true });
-    video.currentTime = Math.min(time, Math.max(0, video.duration - 0.001));
+    const target = Math.min(time, Math.max(0, video.duration - 0.001));
+    if (Math.abs(video.currentTime - target) < 0.001 && video.readyState >= 2) {
+      cleanup();
+      resolve();
+      return;
+    }
+    video.currentTime = target;
   });
 }
 function median(values) {
@@ -134,12 +148,14 @@ dropzone.addEventListener('drop', e => {
 });
 
 processBtn.addEventListener('click', async () => {
-  if (!video.src || !Number.isFinite(video.duration)) return;
+  if (!video.src) return;
   processBtn.disabled = true;
   $('resultPanel').classList.add('hidden');
   const originalTime = video.currentTime;
   let recorder;
   try {
+    if (video.readyState < 1) await waitEvent(video, 'loadedmetadata');
+    if (!Number.isFinite(video.duration) || video.duration <= 0) throw new Error('Не вдалося визначити тривалість відео.');
     setProgress(2, 'Завантаження рушія аналізу…', 'Перший запуск може тривати до 2 хвилин. Не закривай сторінку.');
     const cv = await loadOpenCV();
     if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
