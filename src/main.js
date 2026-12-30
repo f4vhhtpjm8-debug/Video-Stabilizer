@@ -31,14 +31,35 @@ function loadOpenCV() {
   cvReady = new Promise((resolve, reject) => {
     let settled = false;
     let promiseHandled = false;
+    let lastRuntimeError = '';
+    const cleanup = () => {
+      window.removeEventListener('error', onWindowError);
+      window.removeEventListener('unhandledrejection', onUnhandledRejection);
+    };
     const finish = (error, value) => {
       if (settled) return;
       settled = true;
       clearTimeout(timeout);
+      cleanup();
       error ? reject(error) : resolve(value);
     };
+    const onWindowError = event => {
+      const source = event.filename || '';
+      if (source.includes('opencv.js') || /WebAssembly|wasm|out of memory/i.test(event.message || '')) {
+        lastRuntimeError = event.message || 'Помилка виконання OpenCV.js';
+        finish(new Error('Помилка запуску OpenCV: ' + lastRuntimeError));
+      }
+    };
+    const onUnhandledRejection = event => {
+      const reason = event.reason;
+      lastRuntimeError = reason?.message || String(reason || 'невідома помилка');
+      finish(new Error('Помилка WebAssembly: ' + lastRuntimeError));
+    };
+    window.addEventListener('error', onWindowError);
+    window.addEventListener('unhandledrejection', onUnhandledRejection);
     const timeout = setTimeout(() => {
-      finish(new Error('Локальний рушій OpenCV не запустився за 2 хвилини. Перезавантаж сторінку й спробуй ще раз.'));
+      const detail = lastRuntimeError ? ' Деталі: ' + lastRuntimeError : '';
+      finish(new Error('OpenCV не завершив запуск WebAssembly за 3 хвилини.' + detail + ' Перезавантаж сторінку й спробуй ще раз.'));
     }, 180000);
     const check = () => {
       if (settled) return;
@@ -46,19 +67,38 @@ function loadOpenCV() {
       if (candidate?.Mat) return finish(null, candidate);
       if (candidate && typeof candidate.then === 'function' && !promiseHandled) {
         promiseHandled = true;
-        candidate.then(cv => {
-          if (cv?.Mat) finish(null, cv);
-          else finish(new Error('OpenCV.js завантажився, але рушій не ініціалізувався.'));
-        }).catch(error => finish(new Error('Помилка запуску OpenCV.js: ' + (error?.message || 'невідома помилка'))));
+        Promise.resolve(candidate).then(runtime => {
+          if (runtime?.Mat) finish(null, runtime);
+          else finish(new Error('OpenCV.js завантажився, але не надав cv.Mat.'));
+        }).catch(error => {
+          lastRuntimeError = error?.message || String(error);
+          finish(new Error('Не вдалося ініціалізувати OpenCV: ' + lastRuntimeError));
+        });
         return;
       }
       setTimeout(check, 250);
     };
     if (window.cv?.Mat) return finish(null, window.cv);
+    window.Module = {
+      onRuntimeInitialized() {
+        if (window.cv?.Mat) finish(null, window.cv);
+        else check();
+      },
+      onAbort(reason) {
+        lastRuntimeError = String(reason || 'Emscripten перервав запуск');
+        finish(new Error('OpenCV перервав запуск WebAssembly: ' + lastRuntimeError));
+      },
+      printErr(message) {
+        lastRuntimeError = String(message || 'помилка Emscripten');
+      }
+    };
     const script = document.createElement('script');
     script.src = `${import.meta.env.BASE_URL}vendor/opencv.js`;
     script.async = true;
-    script.onload = () => { setProgress(3, 'Файл рушія завантажено…', 'Запускаємо WebAssembly. Це окремий етап після завантаження файлу.'); check(); };
+    script.onload = () => {
+      setProgress(3, 'Запуск рушія…', 'Файл завантажено. Очікуємо завершення ініціалізації WebAssembly.');
+      check();
+    };
     script.onerror = () => finish(new Error('Не вдалося завантажити локальний OpenCV. Перевір інтернет і відкрий сайт ще раз.'));
     document.head.appendChild(script);
     check();
