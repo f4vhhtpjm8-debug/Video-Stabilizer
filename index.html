@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b1020" />
+    <meta name="description" content="Стабілізація відео прямо у браузері — файли залишаються на пристрої." />
+    <title>Video Stabilizer</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="Video Stabilizer">
+          <span class="brand-mark">VS</span><span>Video Stabilizer</span>
+        </a>
+        <span class="privacy"><i></i> Локальна обробка</span>
+      </header>
+
+      <main class="shell">
+        <section class="intro">
+          <p class="eyebrow">PRIVATE · ON-DEVICE</p>
+          <h1>Спокійніше відео.<br><span>Без хмар.</span></h1>
+          <p class="sub">Зменшуй тремтіння відео. Вихідний файл створюється у твоєму браузері — відео не завантажується на сервер.</p>
+        </section>
+
+        <section class="workspace">
+          <label class="upload" id="dropzone" for="videoInput">
+            <span class="upload-icon">＋</span>
+            <strong>Обрати відео</strong>
+            <span>MP4, MOV або WebM · файл залишається на пристрої</span>
+            <input id="videoInput" type="file" accept="video/*" />
+          </label>
+
+          <div class="preview hidden" id="previewPanel">
+            <video id="sourceVideo" playsinline controls></video>
+            <div class="file-meta"><span id="fileName">Відео</span><span id="fileInfo"></span></div>
+          </div>
+
+          <div class="settings">
+            <div class="setting-head">
+              <div><strong>Сила стабілізації</strong><p>Більше значення — плавніший рух, сильніше обрізання країв.</p></div>
+              <output id="strengthValue">70%</output>
+            </div>
+            <input id="strength" type="range" min="20" max="100" value="70" step="5" />
+            <div class="range-labels"><span>Природна</span><span>Максимальна</span></div>
+          </div>
+
+          <button id="processBtn" class="primary" disabled>Стабілізувати відео <span>→</span></button>
+          <div class="progress hidden" id="progressPanel">
+            <div class="progress-top"><strong id="statusText">Підготовка…</strong><span id="percentText">0%</span></div>
+            <div class="track"><div id="progressBar"></div></div>
+            <p id="statusHint">Не закривай вкладку під час обробки.</p>
+          </div>
+
+          <div class="result hidden" id="resultPanel">
+            <div class="result-title"><span class="check">✓</span><div><strong>Готово!</strong><p id="resultInfo">Стабілізоване відео створено на пристрої.</p></div></div>
+            <a id="downloadBtn" class="download" download="stabilized-video.webm">Завантажити відео ↓</a>
+          </div>
+          <p class="notice" id="engineNotice">Для аналізу руху браузер завантажує OpenCV.js. Саме відео нікуди не надсилається.</p>
+        </section>
+        <footer>Video Stabilizer <span>·</span> Обробка на твоєму пристрої</footer>
+      </main>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
