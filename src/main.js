@@ -47,6 +47,7 @@ function loadOpenCV() {
   return cvReady;
 }
 function seekTo(time) {
+  if (video.readyState >= 2 && Math.abs(video.currentTime - time) < 0.01) return Promise.resolve();
   return new Promise((resolve, reject) => {
     const onSeek = () => { cleanup(); resolve(); };
     const onError = () => { cleanup(); reject(new Error('Помилка декодування кадру.')); };
@@ -116,7 +117,7 @@ processBtn.addEventListener('click', async () => {
     if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
       throw new Error('Цей браузер не підтримує запис обробленого відео. Спробуй останню версію Safari.');
     }
-    await waitEvent(video, 'loadedmetadata').catch(() => {});
+    if (video.readyState < 1) await waitEvent(video, 'loadedmetadata');
     const width = video.videoWidth, height = video.videoHeight;
     if (!width || !height) throw new Error('Не вдалося визначити розмір відео.');
     const duration = video.duration;
@@ -192,7 +193,7 @@ processBtn.addEventListener('click', async () => {
       outCtx.drawImage(video,-width/2,-height/2,width,height);
       outCtx.restore();
       setProgress(50+(i/count)*48,'Стабілізація та експорт…','Оброблено кадрів: '+(i+1)+' із '+count);
-      await new Promise(r=>setTimeout(r,1000/24));
+      await new Promise(r=>setTimeout(r,1000/fps));
     }
     recorder.stop();
     await stopped;
