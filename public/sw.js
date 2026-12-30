@@ -1,4 +1,4 @@
-const CACHE_NAME = 'video-stabilizer-shell-v1';
+const CACHE_NAME = 'video-stabilizer-shell-v2';
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -7,14 +7,17 @@ self.addEventListener('install', event => {
     if (!response.ok) throw new Error('Unable to cache app shell');
     await cache.put('./', response.clone());
     const html = await response.text();
-    const assets = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)]
+    const assets = [...html.matchAll(/(?:src|href)="([^"]+\\.(?:js|css))"/g)]
       .map(match => new URL(match[1], self.registration.scope).href);
     await Promise.all(assets.map(async url => {
-      try {
-        const asset = await fetch(url, { cache: 'reload' });
-        if (asset.ok) await cache.put(url, asset);
-      } catch {}
+      const asset = await fetch(url, { cache: 'reload' });
+      if (!asset.ok) throw new Error('Unable to cache app asset: ' + url);
+      await cache.put(url, asset);
     }));
+    const engineUrl = new URL('vendor/opencv.js', self.registration.scope).href;
+    const engine = await fetch(engineUrl, { cache: 'reload' });
+    if (!engine.ok) throw new Error('Unable to cache OpenCV runtime');
+    await cache.put(engineUrl, engine);
     await self.skipWaiting();
   })());
 });
@@ -40,7 +43,7 @@ self.addEventListener('fetch', event => {
         await cache.put(request, response.clone());
       }
       return response;
-    } catch (error) {
+    } catch {
       if (request.mode === 'navigate') {
         return (await cache.match('./')) || Response.error();
       }
