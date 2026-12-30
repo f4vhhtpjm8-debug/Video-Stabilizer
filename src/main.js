@@ -38,7 +38,7 @@ function loadOpenCV() {
       error ? reject(error) : resolve(value);
     };
     const timeout = setTimeout(() => {
-      finish(new Error('OpenCV.js не запустився за 2 хвилини. Перевір інтернет або відкрий сайт у Safari й спробуй ще раз.'));
+      finish(new Error('Локальний рушій OpenCV не запустився за 2 хвилини. Перезавантаж сторінку й спробуй ще раз.'));
     }, 120000);
     const check = () => {
       if (settled) return;
@@ -56,10 +56,10 @@ function loadOpenCV() {
     };
     if (window.cv?.Mat) return finish(null, window.cv);
     const script = document.createElement('script');
-    script.src = 'https://docs.opencv.org/4.x/opencv.js';
+    script.src = `${import.meta.env.BASE_URL}vendor/opencv.js`;
     script.async = true;
     script.onload = check;
-    script.onerror = () => finish(new Error('Не вдалося завантажити OpenCV.js. Перевір інтернет-з’єднання.'));
+    script.onerror = () => finish(new Error('Не вдалося завантажити локальний рушій OpenCV. Відкрий сайт онлайн, щоб завершити його кешування.'));
     document.head.appendChild(script);
     check();
   }).catch(error => {
