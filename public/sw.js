@@ -7,7 +7,7 @@ self.addEventListener('install', event => {
     if (!response.ok) throw new Error('Unable to cache app shell');
     await cache.put('./', response.clone());
     const html = await response.text();
-    const assets = [...html.matchAll(/(?:src|href)="([^"]+\\.(?:js|css))"/g)]
+    const assets = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)]
       .map(match => new URL(match[1], self.registration.scope).href);
     await Promise.all(assets.map(async url => {
       const asset = await fetch(url, { cache: 'reload' });
