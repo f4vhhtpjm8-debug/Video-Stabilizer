@@ -28,21 +28,42 @@ function waitEvent(target, event) {
 function loadOpenCV() {
   if (cvReady) return cvReady;
   cvReady = new Promise((resolve, reject) => {
-    if (window.cv && window.cv.Mat) return resolve(window.cv);
+    let settled = false;
+    let promiseHandled = false;
+    const finish = (error, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      error ? reject(error) : resolve(value);
+    };
+    const timeout = setTimeout(() => {
+      finish(new Error('OpenCV.js не запустився за 2 хвилини. Перевір інтернет або відкрий сайт у Safari й спробуй ще раз.'));
+    }, 120000);
+    const check = () => {
+      if (settled) return;
+      const candidate = window.cv;
+      if (candidate?.Mat) return finish(null, candidate);
+      if (candidate && typeof candidate.then === 'function' && !promiseHandled) {
+        promiseHandled = true;
+        candidate.then(cv => {
+          if (cv?.Mat) finish(null, cv);
+          else finish(new Error('OpenCV.js завантажився, але рушій не ініціалізувався.'));
+        }).catch(error => finish(new Error('Помилка запуску OpenCV.js: ' + (error?.message || 'невідома помилка'))));
+        return;
+      }
+      setTimeout(check, 250);
+    };
+    if (window.cv?.Mat) return finish(null, window.cv);
     const script = document.createElement('script');
     script.src = 'https://docs.opencv.org/4.x/opencv.js';
     script.async = true;
-    script.onload = () => {
-      const started = Date.now();
-      const check = () => {
-        if (window.cv && window.cv.Mat) resolve(window.cv);
-        else if (Date.now() - started > 45000) reject(new Error('OpenCV.js не завантажився. Перевір інтернет і спробуй ще раз.'));
-        else setTimeout(check, 100);
-      };
-      check();
-    };
-    script.onerror = () => reject(new Error('Не вдалося завантажити OpenCV.js. Перевір інтернет.'));
+    script.onload = check;
+    script.onerror = () => finish(new Error('Не вдалося завантажити OpenCV.js. Перевір інтернет-з’єднання.'));
     document.head.appendChild(script);
+    check();
+  }).catch(error => {
+    cvReady = null;
+    throw error;
   });
   return cvReady;
 }
@@ -111,7 +132,7 @@ processBtn.addEventListener('click', async () => {
   const originalTime = video.currentTime;
   let recorder;
   try {
-    setProgress(2, 'Завантаження рушія аналізу…', 'OpenCV.js потрібен лише для аналізу руху.');
+    setProgress(2, 'Завантаження рушія аналізу…', 'Перший запуск може тривати до 2 хвилин. Не закривай сторінку.');
     const cv = await loadOpenCV();
     if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
       throw new Error('Цей браузер не підтримує запис обробленого відео. Спробуй останню версію Safari.');
@@ -205,8 +226,7 @@ processBtn.addEventListener('click', async () => {
     setProgress(100,'Готово','Відео збережене у пам’яті браузера. Завантаж його, щоб не втратити.');
   } catch(err) {
     if(recorder && recorder.state!=='inactive') recorder.stop();
-    $('statusText').textContent='Не вдалося завершити';
-    $('statusHint').textContent=err?.message || 'Невідома помилка.';
+    setProgress(0, 'Не вдалося завершити', err?.message || 'Невідома помилка.');
   } finally {
     if (previous) { try { previous.delete(); } catch {} }
     try{await seekTo(originalTime);}catch{}
